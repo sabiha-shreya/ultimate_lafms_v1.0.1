@@ -31,7 +31,7 @@ if ($status === 'All' || strcasecmp($status, 'Lost') === 0) {
             description,
             lost_date AS item_date,
             lost_location AS item_location,
-            item_image,
+            (item_image IS NOT NULL AND item_image <> '') AS item_image,
             status
         FROM lost_items
         WHERE 1=1
@@ -87,7 +87,7 @@ if ($status === 'All' || strcasecmp($status, 'Found') === 0) {
             description,
             found_date AS item_date,
             found_location AS item_location,
-            item_image,
+            (item_image IS NOT NULL AND item_image <> '') AS item_image,
             status
         FROM found_items
         WHERE 1=1

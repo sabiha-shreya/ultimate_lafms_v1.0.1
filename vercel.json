@@ -8,18 +8,30 @@
   "routes": [
     {
       "src": "/css/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=604800"
+      },
       "dest": "/css/$1"
     },
     {
       "src": "/js/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=604800"
+      },
       "dest": "/js/$1"
     },
     {
       "src": "/images/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=604800"
+      },
       "dest": "/images/$1"
     },
     {
       "src": "/uploads/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=604800"
+      },
       "dest": "/uploads/$1"
     },
     {

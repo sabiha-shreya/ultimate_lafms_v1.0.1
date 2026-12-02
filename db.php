@@ -153,8 +153,9 @@ if ($useSsl) {
     }
 }
 
-// Auto-bootstrap tables from db.sql if database was just created or empty
-if ($conn && !$conn->connect_error) {
+// Auto-bootstrap tables from db.sql once per container cold start (avoids 9+ DDL/scan queries per request)
+$schemaFlagFile = sys_get_temp_dir() . '/lafms_db_ready_v2_' . md5($dbHost . '|' . $dbName) . '.flag';
+if ($conn && !$conn->connect_error && !file_exists($schemaFlagFile)) {
     $tableCheck = @$conn->query("SHOW TABLES LIKE 'users'");
     if ($tableCheck && $tableCheck->num_rows === 0) {
         $sqlFile = __DIR__ . '/db.sql';
@@ -167,32 +168,30 @@ if ($conn && !$conn->connect_error) {
                 }
             }
         }
+        // Ensure item_image column supports base64 data URIs for serverless deployments
+        @$conn->query("ALTER TABLE lost_items MODIFY COLUMN item_image MEDIUMTEXT NULL");
+        @$conn->query("ALTER TABLE found_items MODIFY COLUMN item_image MEDIUMTEXT NULL");
+
+        // Ensure matches table has description_score and claim_status
+        $descColCheck = @$conn->query("SHOW COLUMNS FROM `matches` LIKE 'description_score'");
+        if ($descColCheck && $descColCheck->num_rows === 0) {
+            @$conn->query("ALTER TABLE `matches` ADD COLUMN `description_score` INT DEFAULT 0 AFTER `item_name_score`");
+        }
+        if ($descColCheck) {
+            $descColCheck->close();
+        }
+
+        $claimColCheck = @$conn->query("SHOW COLUMNS FROM `matches` LIKE 'claim_status'");
+        if ($claimColCheck && $claimColCheck->num_rows === 0) {
+            @$conn->query("ALTER TABLE `matches` ADD COLUMN `claim_status` VARCHAR(50) DEFAULT 'Not Claimed' AFTER `status`");
+        }
+        if ($claimColCheck) {
+            $claimColCheck->close();
+        }
     }
     if ($tableCheck) {
         $tableCheck->close();
     }
-    // Ensure item_image column supports base64 data URIs for serverless deployments
-    @$conn->query("ALTER TABLE lost_items MODIFY COLUMN item_image MEDIUMTEXT NULL");
-    @$conn->query("ALTER TABLE found_items MODIFY COLUMN item_image MEDIUMTEXT NULL");
-
-    // Ensure matches table has description_score and claim_status
-    $descColCheck = @$conn->query("SHOW COLUMNS FROM `matches` LIKE 'description_score'");
-    if ($descColCheck && $descColCheck->num_rows === 0) {
-        @$conn->query("ALTER TABLE `matches` ADD COLUMN `description_score` INT DEFAULT 0 AFTER `item_name_score`");
-    }
-    if ($descColCheck) {
-        $descColCheck->close();
-    }
-
-    $claimColCheck = @$conn->query("SHOW COLUMNS FROM `matches` LIKE 'claim_status'");
-    if ($claimColCheck && $claimColCheck->num_rows === 0) {
-        @$conn->query("ALTER TABLE `matches` ADD COLUMN `claim_status` VARCHAR(50) DEFAULT 'Not Claimed' AFTER `status`");
-    }
-    if ($claimColCheck) {
-        $claimColCheck->close();
-    }
-    // Clean up any default 'None' or empty values so Claim button appears
-    @$conn->query("UPDATE `matches` SET `claim_status` = 'Not Claimed' WHERE `claim_status` IS NULL OR `claim_status` = '' OR `claim_status` = 'None'");
 
     // Ensure session persistence table exists for cloud / serverless deployments
     @$conn->query("CREATE TABLE IF NOT EXISTS `php_sessions` (
@@ -202,12 +201,7 @@ if ($conn && !$conn->connect_error) {
       INDEX (`timestamp`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    // Clean up any oversized base64 images that exceed Vercel 4.5MB serverless payload limit
-    @$conn->query("UPDATE `lost_items` SET `item_image` = NULL WHERE LENGTH(`item_image`) > 1500000");
-    @$conn->query("UPDATE `found_items` SET `item_image` = NULL WHERE LENGTH(`item_image`) > 1500000");
-
-    // Ensure admin default password is set to 'sabihashreya'
-    @$conn->query("UPDATE `admins` SET `password` = 'sabihashreya' WHERE `username` = 'admin'");
+    @file_put_contents($schemaFlagFile, '1');
 }
 
 if (!$conn || $conn->connect_error) {

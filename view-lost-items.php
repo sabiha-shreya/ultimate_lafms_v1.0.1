@@ -537,7 +537,21 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
 ===================================================== */
 
 $sql = "
-    SELECT *
+    SELECT
+        lost_id,
+        user_id,
+        item_name,
+        category,
+        lost_date,
+        lost_location,
+        contact_information,
+        description,
+        status,
+        CASE
+            WHEN item_image IS NULL OR item_image = '' THEN ''
+            WHEN LEFT(item_image, 5) = 'data:' THEN CONCAT('image.php?type=lost&id=', lost_id)
+            ELSE item_image
+        END AS item_image
     FROM lost_items
     WHERE status = 'Approved'
     ORDER BY lost_id DESC

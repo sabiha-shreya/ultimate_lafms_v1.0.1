@@ -40,7 +40,11 @@ $sql = "
         l.description AS lost_description,
         l.lost_date,
         l.lost_location,
-        l.item_image AS lost_item_image,
+        CASE
+            WHEN l.item_image IS NULL OR l.item_image = '' THEN ''
+            WHEN LEFT(l.item_image, 5) = 'data:' THEN CONCAT('image.php?type=lost&id=', l.lost_id)
+            ELSE l.item_image
+        END AS lost_item_image,
 
         f.user_id AS found_user_id,
         f.item_name AS found_item_name,

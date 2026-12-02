@@ -45,9 +45,15 @@ if (str_starts_with($itemImage, 'data:')) {
         $mime = $matches[1];
         $binary = base64_decode(trim($matches[2]));
         if ($binary !== false) {
+            $etag = '"' . md5($type . ':' . $id . ':' . strlen($binary)) . '"';
+            header("ETag: {$etag}");
+            header("Cache-Control: public, max-age=604800"); // 7 days cache
+            if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim($_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
+                http_response_code(304);
+                exit();
+            }
             header("Content-Type: {$mime}");
             header("Content-Length: " . strlen($binary));
-            header("Cache-Control: public, max-age=604800"); // 7 days cache
             echo $binary;
             exit();
         }

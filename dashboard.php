@@ -98,7 +98,20 @@ $lost_items = [];
 if (isset($conn)) {
 
     $lost_sql = "
-        SELECT *
+        SELECT
+            lost_id,
+            user_id,
+            item_name,
+            category,
+            lost_date,
+            lost_location,
+            description,
+            status,
+            CASE
+                WHEN item_image IS NULL OR item_image = '' THEN ''
+                WHEN LEFT(item_image, 5) = 'data:' THEN CONCAT('image.php?type=lost&id=', lost_id)
+                ELSE item_image
+            END AS item_image
         FROM lost_items
         WHERE status = 'Approved'
         ORDER BY lost_date DESC, lost_id DESC
@@ -129,7 +142,15 @@ $found_items = [];
 if (isset($conn)) {
 
     $found_sql = "
-        SELECT *
+        SELECT
+            found_id,
+            user_id,
+            item_name,
+            category,
+            found_date,
+            found_location,
+            description,
+            status
         FROM found_items
         WHERE status = 'Approved'
         ORDER BY found_date DESC, found_id DESC
@@ -169,7 +190,11 @@ if (isset($conn)) {
                 category,
                 lost_location AS location,
                 lost_date AS post_date,
-                item_image
+                CASE
+                    WHEN item_image IS NULL OR item_image = '' THEN ''
+                    WHEN LEFT(item_image, 5) = 'data:' THEN CONCAT('image.php?type=lost&id=', lost_id)
+                    ELSE item_image
+                END AS item_image
             FROM lost_items
             WHERE status = 'Approved'
 
